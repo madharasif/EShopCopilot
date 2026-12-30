@@ -8,7 +8,7 @@ EShop Copilot is a .NET 10 and .NET Aspire sample e-commerce application. The `E
 - Product and customer create, lookup, edit, delete, and list workflows
 - Cart and checkout with order confirmation
 - Accessible form validation, loading, empty, status, and error messages
-- Counter sample page and retained Weather navigation route (weather data is not provided)
+- Counter sample page
 - ASP.NET Core minimal API, health checks, service discovery, and Aspire dashboard
 - Product, customer, and order services with API-owned JSON-file persistence
 
@@ -111,4 +111,4 @@ EShopCopilot/
 
 ## Data and unsupported routes
 
-Products, customers, and orders are managed through the current APIs and persisted by the API service in JSON files. Orders can be placed and confirmed; the API does not expose an order listing endpoint. Weather remains in the navigation for route compatibility but no weather page data source or API exists, so that route explains the data is unavailable rather than fabricating forecasts.
+Products, customers, and orders are managed through the current APIs and persisted by the API service in JSON files. Orders can be placed and confirmed; the API does not expose an order listing endpoint.

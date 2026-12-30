@@ -5,7 +5,6 @@ import { CustomersPage } from "./pages/CustomersPage";
 import { HomePage } from "./pages/HomePage";
 import { OrdersPage } from "./pages/OrdersPage";
 import { ProductsPage } from "./pages/ProductsPage";
-import { WeatherPage } from "./pages/WeatherPage";
 
 const navigation = [
   { to: "/", label: "Home", icon: "⌂", end: true },
@@ -13,7 +12,6 @@ const navigation = [
   { to: "/orders", label: "Orders", icon: "🛒" },
   { to: "/customers", label: "Customers", icon: "♙" },
   { to: "/counter", label: "Counter", icon: "+" },
-  { to: "/weather", label: "Weather", icon: "☼" },
 ];
 
 export function App() {
@@ -25,7 +23,6 @@ export function App() {
       "/customers": "Customers",
       "/orders": "Place an order",
       "/counter": "Counter",
-      "/weather": "Weather",
       "/error": "Error",
     };
     document.title = `${titles[location.pathname.toLowerCase()] ?? "EShop"} | EShop`;
@@ -58,7 +55,6 @@ export function App() {
             <Route path="/customers" element={<CustomersPage />} />
             <Route path="/orders" element={<OrdersPage />} />
             <Route path="/counter" element={<CounterPage />} />
-            <Route path="/weather" element={<WeatherPage />} />
             <Route path="/Error" element={<Navigate to="/" replace />} />
             <Route path="*" element={<NotFoundPage />} />
           </Routes>
