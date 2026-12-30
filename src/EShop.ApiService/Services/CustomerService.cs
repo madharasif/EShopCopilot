@@ -1,13 +1,34 @@
 using System.Collections.Concurrent;
 using System.ComponentModel.DataAnnotations;
+using System.Text.Json;
 using EShop.ApiService.Models;
 
 namespace EShop.ApiService.Services;
 
 public class CustomerService : ICustomerService
 {
+    private static readonly object PersistGate = new();
     private readonly ConcurrentDictionary<int, Customer> _customers = new();
+    private readonly string _dataFile;
     private int _nextId;
+
+    public CustomerService()
+    {
+        _dataFile = Path.Combine(AppContext.BaseDirectory, "eshop-customers.json");
+        if (File.Exists(_dataFile))
+        {
+            var storedCustomers = JsonSerializer.Deserialize<List<Customer>>(File.ReadAllText(_dataFile));
+            if (storedCustomers is not null)
+            {
+                foreach (var customer in storedCustomers)
+                {
+                    _customers[customer.Id] = customer;
+                }
+            }
+        }
+
+        _nextId = _customers.Keys.DefaultIfEmpty(0).Max();
+    }
 
     public IReadOnlyCollection<Customer> GetAll()
     {
@@ -31,6 +52,7 @@ public class CustomerService : ICustomerService
 
         var customer = CreateCustomer(Interlocked.Increment(ref _nextId), request);
         _customers[customer.Id] = customer;
+        Persist();
         return CustomerOperationResult.Success(customer);
     }
 
@@ -42,20 +64,28 @@ public class CustomerService : ICustomerService
             return CustomerOperationResult.Invalid(validationError);
         }
 
-        if (!_customers.TryGetValue(id, out var existingCustomer))
+        var updatedCustomer = CreateCustomer(id, request);
+        while (_customers.TryGetValue(id, out var existingCustomer))
         {
-            return CustomerOperationResult.Missing();
+            if (_customers.TryUpdate(id, updatedCustomer, existingCustomer))
+            {
+                Persist();
+                return CustomerOperationResult.Success(updatedCustomer);
+            }
         }
 
-        var updatedCustomer = CreateCustomer(id, request);
-        return _customers.TryUpdate(id, updatedCustomer, existingCustomer)
-            ? CustomerOperationResult.Success(updatedCustomer)
-            : CustomerOperationResult.Missing();
+        return CustomerOperationResult.Missing();
     }
 
     public bool Delete(int id)
     {
-        return _customers.TryRemove(id, out _);
+        if (!_customers.TryRemove(id, out _))
+        {
+            return false;
+        }
+
+        Persist();
+        return true;
     }
 
     private static string? Validate(CustomerRequest request)
@@ -89,5 +119,14 @@ public class CustomerService : ICustomerService
             Email = request.Email.Trim(),
             ShippingAddress = request.ShippingAddress.Trim()
         };
+    }
+
+    private void Persist()
+    {
+        lock (PersistGate)
+        {
+            var json = JsonSerializer.Serialize(_customers.Values.OrderBy(customer => customer.Id));
+            File.WriteAllText(_dataFile, json);
+        }
     }
 }

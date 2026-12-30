@@ -6,7 +6,7 @@ public interface IProductService
 {
     Task<IReadOnlyCollection<Product>> GetAllAsync();
     Task<Product?> GetByIdAsync(int id);
-    Task<Product> CreateProductAsync(Product product);
-    Task<bool> UpdateProductAsync(int id, Product product);
+    Task<ProductOperationResult> CreateProductAsync(Product product);
+    Task<ProductOperationResult> UpdateProductAsync(int id, Product product);
     Task<bool> DeleteProductAsync(int id);
 }

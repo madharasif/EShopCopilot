@@ -15,6 +15,7 @@ Accept: application/json
 ### Create a product
 POST {{ApiService_HostAddress}}/api/products
 Content-Type: application/json
+X-Api-Key: development-only-api-key
 
 {
   "name": "Mechanical Keyboard",
@@ -27,9 +28,22 @@ Content-Type: application/json
 GET {{ApiService_HostAddress}}/api/products/3
 Accept: application/json
 
+### Reject an invalid product
+POST {{ApiService_HostAddress}}/api/products
+Content-Type: application/json
+X-Api-Key: development-only-api-key
+
+{
+  "name": "",
+  "description": "Invalid product",
+  "price": -1,
+  "imageUrl": ""
+}
+
 ### Update a product
 PUT {{ApiService_HostAddress}}/api/products/3
 Content-Type: application/json
+X-Api-Key: development-only-api-key
 
 {
   "name": "Mechanical Keyboard",
@@ -40,6 +54,7 @@ Content-Type: application/json
 
 ### Delete a product
 DELETE {{ApiService_HostAddress}}/api/products/3
+X-Api-Key: development-only-api-key
 
 ### Verify the deleted product
 GET {{ApiService_HostAddress}}/api/products/3
@@ -48,6 +63,7 @@ Accept: application/json
 ### Place an order with multiple products
 POST {{ApiService_HostAddress}}/api/orders
 Content-Type: application/json
+X-Api-Key: development-only-api-key
 
 {
   "customerName": "Alex Customer",
@@ -68,6 +84,7 @@ Content-Type: application/json
 ### Reject an order with an invalid quantity
 POST {{ApiService_HostAddress}}/api/orders
 Content-Type: application/json
+X-Api-Key: development-only-api-key
 
 {
   "customerName": "Alex Customer",
@@ -84,6 +101,7 @@ Content-Type: application/json
 ### Reject an order with a product that does not exist
 POST {{ApiService_HostAddress}}/api/orders
 Content-Type: application/json
+X-Api-Key: development-only-api-key
 
 {
   "customerName": "Alex Customer",
@@ -104,6 +122,7 @@ Accept: application/json
 ### Create a customer
 POST {{ApiService_HostAddress}}/api/customers
 Content-Type: application/json
+X-Api-Key: development-only-api-key
 
 {
   "name": "Alex Customer",
@@ -118,6 +137,7 @@ Accept: application/json
 ### Update a customer
 PUT {{ApiService_HostAddress}}/api/customers/1
 Content-Type: application/json
+X-Api-Key: development-only-api-key
 
 {
   "name": "Alex Customer",
@@ -128,6 +148,7 @@ Content-Type: application/json
 ### Reject a customer with an invalid email
 POST {{ApiService_HostAddress}}/api/customers
 Content-Type: application/json
+X-Api-Key: development-only-api-key
 
 {
   "name": "Alex Customer",
@@ -141,6 +162,7 @@ Accept: application/json
 
 ### Delete a customer
 DELETE {{ApiService_HostAddress}}/api/customers/1
+X-Api-Key: development-only-api-key
 
 ### Verify the deleted customer is not found
 GET {{ApiService_HostAddress}}/api/customers/1

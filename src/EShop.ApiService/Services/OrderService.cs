@@ -1,13 +1,35 @@
 using System.Collections.Concurrent;
 using System.ComponentModel.DataAnnotations;
+using System.Text.Json;
 using EShop.ApiService.Models;
 
 namespace EShop.ApiService.Services;
 
-public class OrderService(IProductService productService) : IOrderService
+public class OrderService : IOrderService
 {
+    private static readonly SemaphoreSlim PersistGate = new(1, 1);
+    private readonly IProductService _productService;
     private readonly ConcurrentDictionary<int, Order> _orders = new();
+    private readonly string _dataFile = Path.Combine(AppContext.BaseDirectory, "eshop-orders.json");
     private int _nextId;
+
+    public OrderService(IProductService productService)
+    {
+        _productService = productService;
+        if (File.Exists(_dataFile))
+        {
+            var storedOrders = JsonSerializer.Deserialize<List<Order>>(File.ReadAllText(_dataFile));
+            if (storedOrders is not null)
+            {
+                foreach (var order in storedOrders)
+                {
+                    _orders[order.Id] = order;
+                }
+            }
+        }
+
+        _nextId = _orders.Keys.DefaultIfEmpty(0).Max();
+    }
 
     public async Task<OrderCreationResult> CreateOrderAsync(CreateOrderRequest request)
     {
@@ -42,7 +64,7 @@ public class OrderService(IProductService productService) : IOrderService
         decimal total = 0;
         foreach (var item in request.Items)
         {
-            var product = await productService.GetByIdAsync(item!.ProductId);
+            var product = await _productService.GetByIdAsync(item!.ProductId);
             if (product is null)
             {
                 return OrderCreationResult.ProductNotFound(item.ProductId);
@@ -83,6 +105,21 @@ public class OrderService(IProductService productService) : IOrderService
         };
 
         _orders[order.Id] = order;
+        await PersistAsync();
         return OrderCreationResult.Success(order);
+    }
+
+    private async Task PersistAsync()
+    {
+        await PersistGate.WaitAsync();
+        try
+        {
+            var json = JsonSerializer.Serialize(_orders.Values.OrderBy(order => order.Id));
+            await File.WriteAllTextAsync(_dataFile, json);
+        }
+        finally
+        {
+            PersistGate.Release();
+        }
     }
 }

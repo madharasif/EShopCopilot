@@ -1,5 +1,6 @@
 using EShop.ApiService.Models;
 using EShop.ApiService.Services;
+using Microsoft.AspNetCore.Authentication;
 
 var builder = WebApplication.CreateBuilder(args);
 
@@ -8,6 +9,9 @@ builder.AddServiceDefaults();
 
 // Add services to the container.
 builder.Services.AddProblemDetails();
+builder.Services.AddAuthentication("ApiKey")
+    .AddScheme<AuthenticationSchemeOptions, ApiKeyAuthenticationHandler>("ApiKey", null);
+builder.Services.AddAuthorization();
 
 // Learn more about configuring OpenAPI at https://aka.ms/aspnet/openapi
 builder.Services.AddOpenApi();
@@ -19,15 +23,15 @@ var app = builder.Build();
 
 // Configure the HTTP request pipeline.
 app.UseExceptionHandler();
+app.UseAuthentication();
+app.UseAuthorization();
 
 if (app.Environment.IsDevelopment())
 {
     app.MapOpenApi();
 }
 
-string[] summaries = ["Freezing", "Bracing", "Chilly", "Cool", "Mild", "Warm", "Balmy", "Hot", "Sweltering", "Scorching"];
-
-app.MapGet("/", () => "API service is running. Navigate to /weatherforecast to see sample data.");
+app.MapGet("/", () => "API service is running. Navigate to /api/products.");
 
 var products = app.MapGroup("/api/products")
     .WithTags("Products");
@@ -48,17 +52,21 @@ products.MapGet("/{id:int}", async (int id, IProductService productService) =>
 
 products.MapPost("/", async (Product product, IProductService productService) =>
 {
-    var createdProduct = await productService.CreateProductAsync(product);
-    return TypedResults.Created($"/api/products/{createdProduct.Id}", createdProduct);
-});
+    var result = await productService.CreateProductAsync(product);
+    return result.Product is not null
+        ? Results.Created($"/api/products/{result.Product.Id}", result.Product)
+        : Results.BadRequest(new { message = result.ValidationError });
+}).RequireAuthorization();
 
 products.MapPut("/{id:int}", async (int id, Product product, IProductService productService) =>
 {
-    var updated = await productService.UpdateProductAsync(id, product);
-    return updated
+    var result = await productService.UpdateProductAsync(id, product);
+    return result.Product is not null
         ? Results.NoContent()
-        : Results.NotFound();
-});
+        : result.NotFound
+            ? Results.NotFound()
+            : Results.BadRequest(new { message = result.ValidationError });
+}).RequireAuthorization();
 
 products.MapDelete("/{id:int}", async (int id, IProductService productService) =>
 {
@@ -66,7 +74,7 @@ products.MapDelete("/{id:int}", async (int id, IProductService productService) =
     return deleted
         ? Results.NoContent()
         : Results.NotFound();
-});
+}).RequireAuthorization();
 
 var orders = app.MapGroup("/api/orders")
     .WithTags("Orders");
@@ -82,7 +90,7 @@ orders.MapPost("/", async (CreateOrderRequest request, IOrderService orderServic
     return result.MissingProductId is int productId
         ? Results.NotFound(new { message = $"Product {productId} was not found." })
         : Results.BadRequest(new { message = result.ValidationError });
-});
+}).RequireAuthorization();
 
 var customers = app.MapGroup("/api/customers")
     .WithTags("Customers");
@@ -104,7 +112,7 @@ customers.MapPost("/", (CustomerRequest request, ICustomerService customerServic
     return result.Customer is not null
         ? Results.Created($"/api/customers/{result.Customer.Id}", result.Customer)
         : Results.BadRequest(new { message = result.ValidationError });
-});
+}).RequireAuthorization();
 
 customers.MapPut("/{id:int}", (int id, CustomerRequest request, ICustomerService customerService) =>
 {
@@ -117,7 +125,7 @@ customers.MapPut("/{id:int}", (int id, CustomerRequest request, ICustomerService
     return result.NotFound
         ? Results.NotFound()
         : Results.BadRequest(new { message = result.ValidationError });
-});
+}).RequireAuthorization();
 
 customers.MapDelete("/{id:int}", (int id, ICustomerService customerService) =>
 {
@@ -125,13 +133,8 @@ customers.MapDelete("/{id:int}", (int id, ICustomerService customerService) =>
     return deleted
         ? Results.NoContent()
         : Results.NotFound();
-});
+}).RequireAuthorization();
 
 app.MapDefaultEndpoints();
 
 app.Run();
-
-record WeatherForecast(DateOnly Date, int TemperatureC, string? Summary)
-{
-    public int TemperatureF => 32 + (int)(TemperatureC / 0.5556);
-}

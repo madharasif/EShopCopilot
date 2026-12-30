@@ -23,16 +23,31 @@ builder.Services.AddHttpClient<WeatherApiClient>(client =>
 builder.Services.AddHttpClient<ProductApiClient>(client =>
 {
     client.BaseAddress = new("https+http://apiservice");
+    var apiKey = builder.Configuration["Authentication:ApiKey"];
+    if (!string.IsNullOrWhiteSpace(apiKey))
+    {
+        client.DefaultRequestHeaders.Add("X-Api-Key", apiKey);
+    }
 });
 
 builder.Services.AddHttpClient<OrderApiClient>(client =>
 {
     client.BaseAddress = new("https+http://apiservice");
+    var apiKey = builder.Configuration["Authentication:ApiKey"];
+    if (!string.IsNullOrWhiteSpace(apiKey))
+    {
+        client.DefaultRequestHeaders.Add("X-Api-Key", apiKey);
+    }
 });
 
 builder.Services.AddHttpClient<CustomerApiClient>(client =>
 {
     client.BaseAddress = new("https+http://apiservice");
+    var apiKey = builder.Configuration["Authentication:ApiKey"];
+    if (!string.IsNullOrWhiteSpace(apiKey))
+    {
+        client.DefaultRequestHeaders.Add("X-Api-Key", apiKey);
+    }
 });
 
 var app = builder.Build();
