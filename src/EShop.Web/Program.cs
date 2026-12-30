@@ -1,48 +1,13 @@
-using EShop.Web;
-using EShop.Web.Components;
-using EShop.Web.Services;
+using System.Diagnostics;
+using System.Text.Encodings.Web;
 
 var builder = WebApplication.CreateBuilder(args);
 
-// Add service defaults & Aspire client integrations.
 builder.AddServiceDefaults();
 
-// Add services to the container.
-builder.Services.AddRazorComponents()
-    .AddInteractiveServerComponents();
-
-builder.Services.AddOutputCache();
-
-builder.Services.AddHttpClient<WeatherApiClient>(client =>
-    {
-        // This URL uses "https+http://" to indicate HTTPS is preferred over HTTP.
-        // Learn more about service discovery scheme resolution at https://aka.ms/dotnet/sdschemes.
-        client.BaseAddress = new("https+http://apiservice");
-    });
-
-builder.Services.AddHttpClient<ProductApiClient>(client =>
+builder.Services.AddHttpClient("ApiService", client =>
 {
-    client.BaseAddress = new("https+http://apiservice");
-    var apiKey = builder.Configuration["Authentication:ApiKey"];
-    if (!string.IsNullOrWhiteSpace(apiKey))
-    {
-        client.DefaultRequestHeaders.Add("X-Api-Key", apiKey);
-    }
-});
-
-builder.Services.AddHttpClient<OrderApiClient>(client =>
-{
-    client.BaseAddress = new("https+http://apiservice");
-    var apiKey = builder.Configuration["Authentication:ApiKey"];
-    if (!string.IsNullOrWhiteSpace(apiKey))
-    {
-        client.DefaultRequestHeaders.Add("X-Api-Key", apiKey);
-    }
-});
-
-builder.Services.AddHttpClient<CustomerApiClient>(client =>
-{
-    client.BaseAddress = new("https+http://apiservice");
+    client.BaseAddress = new Uri("https+http://apiservice");
     var apiKey = builder.Configuration["Authentication:ApiKey"];
     if (!string.IsNullOrWhiteSpace(apiKey))
     {
@@ -54,22 +19,79 @@ var app = builder.Build();
 
 if (!app.Environment.IsDevelopment())
 {
-    app.UseExceptionHandler("/Error", createScopeForErrors: true);
-    // The default HSTS value is 30 days. You may want to change this for production scenarios, see https://aka.ms/aspnetcore-hsts.
+    app.UseExceptionHandler("/Error");
     app.UseHsts();
 }
 
 app.UseHttpsRedirection();
+app.UseDefaultFiles();
+app.UseStaticFiles();
 
-app.UseAntiforgery();
+app.MapMethods("/api/{**path}", ["GET", "POST", "PUT", "PATCH", "DELETE", "OPTIONS", "HEAD"], async (HttpContext context, IHttpClientFactory clients) =>
+{
+    var path = context.Request.Path + context.Request.QueryString;
+    using var request = new HttpRequestMessage(new HttpMethod(context.Request.Method), path);
 
-app.UseOutputCache();
+    if (context.Request.ContentLength is > 0 || context.Request.Headers.ContainsKey("Transfer-Encoding"))
+    {
+        request.Content = new StreamContent(context.Request.Body);
+    }
 
-app.MapStaticAssets();
+    foreach (var header in context.Request.Headers)
+    {
+        if (header.Key.Equals("Host", StringComparison.OrdinalIgnoreCase)
+            || header.Key.Equals("Content-Length", StringComparison.OrdinalIgnoreCase)
+            || header.Key.Equals("X-Api-Key", StringComparison.OrdinalIgnoreCase))
+        {
+            continue;
+        }
 
-app.MapRazorComponents<App>()
-    .AddInteractiveServerRenderMode();
+        if (!request.Headers.TryAddWithoutValidation(header.Key, header.Value.ToArray()))
+        {
+            request.Content?.Headers.TryAddWithoutValidation(header.Key, header.Value.ToArray());
+        }
+    }
+
+    try
+    {
+        using var response = await clients.CreateClient("ApiService").SendAsync(
+            request,
+            HttpCompletionOption.ResponseHeadersRead,
+            context.RequestAborted);
+
+        context.Response.StatusCode = (int)response.StatusCode;
+        foreach (var header in response.Headers)
+        {
+            context.Response.Headers[header.Key] = header.Value.ToArray();
+        }
+
+        foreach (var header in response.Content.Headers)
+        {
+            context.Response.Headers[header.Key] = header.Value.ToArray();
+        }
+
+        context.Response.Headers.Remove("transfer-encoding");
+        await response.Content.CopyToAsync(context.Response.Body, context.RequestAborted);
+    }
+    catch (HttpRequestException)
+    {
+        context.Response.StatusCode = StatusCodes.Status502BadGateway;
+        await context.Response.WriteAsJsonAsync(new { message = "The API service could not be reached." }, context.RequestAborted);
+    }
+})
+    .WithName("ApiProxy");
 
 app.MapDefaultEndpoints();
-
+app.MapFallback(async context =>
+{
+    var webRoot = app.Environment.WebRootPath ?? Path.Combine(app.Environment.ContentRootPath, "wwwroot");
+    var index = await File.ReadAllTextAsync(Path.Combine(webRoot, "index.html"), context.RequestAborted);
+    var requestId = HtmlEncoder.Default.Encode(Activity.Current?.Id ?? context.TraceIdentifier);
+    index = index.Replace(
+        "<div id=\"root\"></div>",
+        $"<div id=\"root\" data-request-id=\"{requestId}\"></div>",
+        StringComparison.Ordinal);
+    context.Response.ContentType = "text/html; charset=utf-8";
+    await context.Response.WriteAsync(index, context.RequestAborted);
+});
 app.Run();

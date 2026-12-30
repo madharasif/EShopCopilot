@@ -4,6 +4,7 @@ var apiService = builder.AddDotnetProject("apiservice", "../EShop.ApiService/ESh
     .WithHttpHealthCheck("/health");
 
 builder.AddDotnetProject("webfrontend", "../EShop.Web/EShop.Web.csproj")
+    // The ASP.NET project serves the built React SPA and proxies browser API calls through Aspire discovery.
     .WithExternalHttpEndpoints()
     .WithHttpHealthCheck("/health")
     .WithReference(apiService)

@@ -10,4 +10,9 @@
     <ProjectReference Include="..\EShop.ServiceDefaults\EShop.ServiceDefaults.csproj" />
   </ItemGroup>
 
+  <Target Name="BuildReactClient" BeforeTargets="Build" Condition="Exists('$(MSBuildProjectDirectory)\Client\package-lock.json')">
+    <Exec Command="npm ci" WorkingDirectory="$(MSBuildProjectDirectory)\Client" />
+    <Exec Command="npm run build" WorkingDirectory="$(MSBuildProjectDirectory)\Client" />
+  </Target>
+
 </Project>
